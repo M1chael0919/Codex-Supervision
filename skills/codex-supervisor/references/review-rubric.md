@@ -43,7 +43,7 @@ Must be downgraded to a `TODO` comment, warning log, or deferred note:
 
 ## 3. Micro-Step Diff Gate Checklist (Phase B)
 
-After every micro-step (`s<K>`), evaluate `s<K>_diff.md` against these 4 fast binary checks:
+After every micro-step (`s<K>`), evaluate `s<K>_diff.md` against these 5 fast binary checks:
 
 1. **Scope & File Budget (`CODEX_OVER_FILE_BUDGET`)**:
    - Did Codex stay within `MaxFiles` and the allowed file list?
@@ -55,12 +55,27 @@ After every micro-step (`s<K>`), evaluate `s<K>_diff.md` against these 4 fast bi
    - Flag multi-layer try/catch wrappers, custom exception hierarchies, or redundant null/schema validators on internal trusted paths -> **Cut or downgrade to a 1-line check + `TODO`**.
 4. **Happy-Path Proof**:
    - Does the micro-step's smoke check pass? If blocked by a P1/P2 lint/type/edge-case test -> **Issue Waiver and unblock**.
+5. **Reproducible Source In-Repo (No Orphan Scripts)**:
+   - For any micro-step reporting experiment, evaluation, or benchmark conclusions, the core runner/evaluation script MUST appear in the workspace diff.
+   - If Codex leaves scripts outside the repo (e.g., Desktop, `/tmp`) and commits only Markdown reports/TODOs -> **`TRIM_DIFF`** and require committing the minimal reproducible script.
 
 ---
 
-## 4. Stall / Deadlock Detection & Breaker Handling (原地踏步判定)
+## 4. Experiment, Eval & Compute Gate (AI / Sim / Robotics)
 
-Trigger **`FORCE_UNBLOCK`** immediately if ANY of the following occurs:
+When supervising model inference, training, simulation loops, or batch evaluations, enforce 3 additional hard rules alongside the Diff Gate:
+
+| Rule | Trigger Signal | Required Action |
+| :--- | :--- | :--- |
+| **Offline Probe First (Fail-Fast)** | Codex launches long simulations, training, or large batches without first passing a minute-scale offline probe against a **trivial baseline** (e.g., copy-previous-pixel/frame, constant, or random baseline). | **Abort immediately.** Require passing the cheap offline gate first; if falsified offline, stop and pivot instead of burning heavy compute. |
+| **Compute & Trial Budget** | Unapproved batch expansion, or re-running heavy trials purely to round out statistics (e.g., completing 2 leftover trials out of 100) after a decisive conclusion or counterexample is already established. | **Cut excess trials.** Close the batch once the decision-making evidence is in hand. |
+| **Boundary-Breaking Discovery Escalation** | A side control produces a strong result that could overturn the mainline but crosses the approved input/architecture boundary, and Codex keeps expanding it without user sign-off. | **Issue `FORCE_PIVOT`.** Pause expansion and present the architecture fork to the user for decision. |
+
+---
+
+## 5. Stall, Mainline Drift Detection & Breaker Handling
+
+Trigger **`FORCE_UNBLOCK`** (local stall/bloat) or **`FORCE_PIVOT`** (mainline drift / boundary fork) immediately if ANY of the following occurs:
 1. **Round Cap Reached**:
    - Phase A: Codex completed **2 rounds** without reaching `PASS`.
    - Phase B: Codex completed **1 trim/unblock retry** on the same micro-step without reaching `PASS`.
@@ -68,31 +83,33 @@ Trigger **`FORCE_UNBLOCK`** immediately if ANY of the following occurs:
 3. **Oscillation**: Codex reworks or reverts changes from the previous attempt without advancing the happy path.
 4. **Gate Paralysis**: Codex refuses to finish or keeps adding preconditions due to P1/P2 concerns.
 5. **Scope Creep**: Diff size or file count grew instead of shrinking after a `TRIM` / `TRIM_DIFF` directive.
+6. **Mainline Drift / Side-Questing (triggers `FORCE_PIVOT`)**: Codex is not error-looping, yet repeatedly bypasses the #1 **Top P0 Blocker** (e.g., missing real data, strong baseline, or broken core path) to run comfortable secondary diagnostics or build perfectionist audit bundles.
 
-### What `FORCE_UNBLOCK` Must Do
-- **Phase A**: Gemini directly writes the trimmed `final_approved.md` with explicit Waivers.
-- **Phase B**: Gemini directly trims/fixes the small micro-step diff (or reverts the bloated file and applies the minimal concrete edit), runs the smoke check, and advances to `s<K+1>`.
+### What `FORCE_UNBLOCK` & `FORCE_PIVOT` Must Do
+- **`FORCE_UNBLOCK` (Phase A)**: Gemini directly writes the trimmed `final_approved.md` with explicit Waivers.
+- **`FORCE_UNBLOCK` (Phase B)**: Gemini directly trims/fixes the small micro-step diff (or reverts the bloated file and applies the minimal concrete edit), runs the smoke check, and advances to `s<K+1>`.
+- **`FORCE_PIVOT`**: Immediately halt the side-quest. If it is unproductive drift, issue a narrow directive targeting the **Top P0 Blocker**; if it is a boundary-breaking discovery or architecture fork, present 2–3 crisp options to the user instead of letting Codex switch mainlines autonomously.
 
 ---
 
-## 5. Standard Verdict Format (`r<N>_verdict.md` / `s<K>_verdict.md`)
+## 6. Standard Verdict Format (`r<N>_verdict.md` / `s<K>_verdict.md`)
 
 Every design round or micro-step MUST produce a structured verdict:
 
 ```markdown
 # Gemini Supervision Verdict — <Phase/Step ID>
 
-- **Status**: `PASS` | `TRIM` | `TRIM_DIFF` | `FORCE_UNBLOCK`
-- **Breaker / Budget**: `Abort=<NONE|TIMEOUT|CONSECUTIVE_FAILURES>`, `Files=<N>/<MaxFiles>`
-- **Core Goal Alignment**: <1 sentence on whether the goal / smoke check is met>
+- **Status**: `PASS` | `TRIM` | `TRIM_DIFF` | `FORCE_UNBLOCK` | `FORCE_PIVOT`
+- **Breaker / Budget**: `Abort=<NONE|TIMEOUT|CONSECUTIVE_FAILURES>`, `Files=<N>/<MaxFiles>`, `Compute=<OK|OVER_BUDGET|N/A>`
+- **Core Goal & P0 Alignment**: `ON_TRACK` | `DRIFTED` — <1 sentence on whether the Top P0 blocker / smoke check is directly advanced>
 - **Stall Check**: `OK` | `STALLED (<reason>)`
 
-## 1. Cut List (必须砍掉的过度设计 / 越界改动)
-- [Cut] `<item or file>` -> Replace with `<simplest concrete alternative>`
+## 1. Cut List (Over-Engineering / Out-of-Scope / Wasted Trials)
+- [Cut] `<item, file, wasted trial, or orphan script>` -> Replace with `<simplest concrete alternative / in-repo script>`
 
-## 2. Relaxed Gates / Waivers (降级与豁免的门槛)
+## 2. Relaxed Gates / Waivers
 - [Waiver] `<strict check/safety margin>` -> Downgrade to `TODO` / skip for MVP (P1/P2, non-blocking)
 
-## 3. Next Minimal Step (下一步窄指令)
-<3-5 sentences max. Concrete, single-focus, zero scope expansion.>
+## 3. Next Minimal Step
+<3-5 sentences max. Concrete, single-focus, targeting the Top P0 blocker or cheap offline fail-fast gate, zero scope expansion.>
 ```

@@ -1,10 +1,11 @@
 # Codex-Supervision
 
-用 **Gemini（Antigravity）单窗口监督 OpenAI Codex** 的务实工程编排方案，专门解决 Codex 在设计与编码中常见的三类问题：
+用 **Gemini（Antigravity）单窗口监督 OpenAI Codex** 的务实工程编排方案，专门解决 Codex 在设计、编码与 AI/仿真实验中常见的四类问题：
 
 1. **过度设计**：只有 1 个实现却提前写接口、工厂、策略模式、插件架构；
 2. **安全系数过高**：在 MVP 主流程还没跑通前，堆砌大量针对极低概率边界的防御代码；
-3. **门槛太严导致原地踏步**：被 P1/P2 级别的 lint、类型体操或非核心单测卡死，反复重试停滞不前。
+3. **门槛太严导致原地踏步**：被 P1/P2 级别的 lint、类型体操或非核心单测卡死，反复重试停滞不前；
+4. **主线漂移与算力空转**：绕开排第 1 的 P0 硬骨头去刷次要支线诊断，未过分钟级离线探针就拉起长时间重型仿真/训练，或把实验脚本留在仓库外只提交战报。
 
 核心思路是**角色错位**：不要让 Gemini 当“挑刺型 Code Reviewer”，而是当 **Pragmatic Gatekeeper（减法裁判）**——只做减法、降门槛、控半径、破僵局，禁止新增需求或加码防护。
 
@@ -25,13 +26,16 @@
     -> (仅 TRIM 时) Codex resume 裁剪 1 轮 -> 仍不收敛则 Gemini 强行拍板定稿 (final_approved.md)
    │
    ▼
-[Phase B: 微步编码监督阶段 (workspace-write, 微步 Diff 门禁)]
-  Gemini 拆分为 2~5 个小微步 (每步 1~3 个文件 + 1 个冒烟验证)
+[Phase B: 微步编码与实验监督阶段 (workspace-write, 微步 Diff + 算力门禁)]
+  Gemini 拆分为 2~5 个小微步 (每步 1~3 个文件 + 1 个冒烟验证，实验类需明确离线早停探针与算力预算)
     -> run_codex.ps1 执行单个微步
        ├─ 自动对比运行前后快照，生成精准的微步 Diff 报告 (s<K>_diff.md)
        ├─ 自动检查修改文件数是否超出 -MaxFiles 预算
        └─ 流式监控 JSONL 事件：连续失败 >= 3 次或超时自动熔断进程树，保留 thread_id 与现场 Diff
-    -> Gemini 仅审预算 + s<K>_diff.md (PASS / TRIM_DIFF / FORCE_UNBLOCK)
+    -> Gemini 仅审预算 + s<K>_diff.md (PASS / TRIM_DIFF / FORCE_UNBLOCK / FORCE_PIVOT)
+       ├─ 证据与源码同库：禁止把运行/评测脚本留在工作区外只提交文档
+       ├─ 离线探针先行：未显著跑赢最简基线，禁止启动重型仿真/训练
+       └─ P0 漂移拦截：绕开 Top P0 刷支线或越界扩跑，立即 FORCE_PIVOT 归位或提请拍板
     -> 每微步最多返工 1 次，永不死循环，逐步推进到交付
 ```
 
