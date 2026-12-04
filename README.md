@@ -39,16 +39,24 @@
 
 ## 目录结构
 
+仓库同时提供 **英文版（`codex-supervisor`）** 与 **中文版（`codex-supervisor-zh`）** 两套独立 Skill，内容与能力完全等价，按需选用其中一套即可：
+
 ```text
 Codex-Supervision/
 ├── README.md
 └── skills/
-    └── codex-supervisor/
-        ├── SKILL.md                     # Antigravity Skill 主流程定义（Phase A + Phase B）
+    ├── codex-supervisor/                # 英文版 Skill（通用）
+    │   ├── SKILL.md                     # Antigravity Skill 主流程定义（Phase A + Phase B）
+    │   ├── references/
+    │   │   └── review-rubric.md         # 反过度设计硬规则、P0/P1-P2 门禁分级、Diff 门禁与裁决模板
+    │   └── scripts/
+    │       └── run_codex.ps1            # Windows PowerShell 封装：UTF-8、Diff 快照、文件数预算、死循环熔断
+    └── codex-supervisor-zh/             # 中文版 Skill（全中文提示词与裁决模板）
+        ├── SKILL.md
         ├── references/
-        │   └── review-rubric.md         # 反过度设计硬规则、P0/P1-P2 门禁分级、Diff 门禁与裁决模板
+        │   └── review-rubric.md
         └── scripts/
-            └── run_codex.ps1            # Windows PowerShell 封装：UTF-8、Diff 快照、文件数预算、死循环熔断
+            └── run_codex.ps1
 ```
 
 ---
@@ -70,8 +78,14 @@ Codex-Supervision/
 
 ### 方式 1：安装为全局 Skill（推荐，所有项目生效）
 
-将 `skills/codex-supervisor` 复制到 `~/.gemini/config/skills/codex-supervisor`：
+**安装中文版（`codex-supervisor-zh`）**：
+```powershell
+$target = "$env:USERPROFILE\.gemini\config\skills\codex-supervisor-zh"
+New-Item -ItemType Directory -Path $target -Force | Out-Null
+Copy-Item -Recurse -Force ".\skills\codex-supervisor-zh\*" $target
+```
 
+**或安装英文版（`codex-supervisor`）**：
 ```powershell
 $target = "$env:USERPROFILE\.gemini\config\skills\codex-supervisor"
 New-Item -ItemType Directory -Path $target -Force | Out-Null
@@ -80,7 +94,7 @@ Copy-Item -Recurse -Force ".\skills\codex-supervisor\*" $target
 
 ### 方式 2：安装为单项目 Skill（随项目仓库共享）
 
-将 `skills/codex-supervisor` 复制到目标项目的 `.agents/skills/codex-supervisor` 目录即可。
+将 `skills/codex-supervisor-zh`（或 `skills/codex-supervisor`）复制到目标项目的 `.agents/skills/` 目录即可。
 
 ---
 
